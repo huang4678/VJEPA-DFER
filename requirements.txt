@@ -1,0 +1,8 @@
+torch>=2.0
+torchvision
+numpy>=1.24,<2
+pandas
+PyYAML
+Pillow
+opencv-python
+decord

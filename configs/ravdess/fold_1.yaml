@@ -1,0 +1,54 @@
+tag: ravdess_fold_1
+fold: 1
+resume_checkpoint: false
+seed: 0
+data:
+  dataset_train: data/splits/ravdess/fold_1/train.csv
+  dataset_val: data/splits/ravdess/fold_1/val.csv
+  num_classes: 8
+  frames_per_clip: 16
+  num_segments: 8
+  num_views_per_segment: 3
+  frame_step: 4
+optimization:
+  num_epochs: 20
+  resolution: 224
+  batch_size: 4
+  weight_decay: 0.01
+  lr: 0.001
+  projection_lr: 0.001  # Projection reference LR; scales the same warmup/cosine curve.
+  start_lr: 0.001
+  final_lr: 0.0
+  warmup: 0.0
+  use_bfloat16: true
+validation:
+  probe_epochs: 10
+  probe_num_videos: 60
+  probe_seed: 0
+head:
+  use_tsa: true
+  input_dim: 1280
+  embed_dim: 512
+  num_heads: 16
+  tokens_per_segment: 1568
+  depth: 3
+  mlp_ratio: 4.0
+  dropout: 0.1
+  gamma_init: 0.1
+  classifier_depth: 3
+  segment_pooler_depth: 1
+  complete_block: true
+pretrain:
+  model_name: vit_huge
+  checkpoint_key: target_encoder
+  clip_duration: null
+  frames_per_clip: 16
+  tubelet_size: 2
+  uniform_power: true
+  use_silu: false
+  tight_silu: false
+  use_sdpa: true
+  patch_size: 16
+  folder: model_weights
+  checkpoint: vith16-384.pth.tar
+  write_tag: ravdess_fold_1

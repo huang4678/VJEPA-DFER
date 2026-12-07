@@ -1,0 +1,40 @@
+THIRD-PARTY ATTRIBUTION NOTICES
+
+This distribution contains adapted third-party code in the following files.
+The notices below identify the applicable third-party portions; they do not
+replace the project LICENSE or modify the Apache License, Version 2.0.
+A complete copy of Apache License 2.0 is included in LICENSES/Apache-2.0.txt.
+
+1. RandAugment
+
+Local file: src/datasets/utils/video/randaugment.py
+Component: timm / PyTorch Image Models, timm/data/auto_augment.py
+Copyright 2020 Ross Wightman
+License: Apache License, Version 2.0
+Source: https://github.com/rwightman/pytorch-image-models/blob/master/timm/data/auto_augment.py
+Attribution reference: https://github.com/huggingface/pytorch-image-models/blob/v0.4.12/timm/data/auto_augment.py
+
+The upstream AutoAugment/RandAugment implementation acknowledges adaptations
+from TensorFlow TPU's EfficientNet augmentation code:
+https://github.com/tensorflow/tpu/blob/master/models/official/efficientnet/autoaugment.py
+Copyright 2019 The TensorFlow Authors. All Rights Reserved.
+That code is also licensed under Apache License 2.0.
+
+2. Random Erasing
+
+Local file: src/datasets/utils/video/randerase.py
+Component: timm / PyTorch Image Models, timm/data/random_erasing.py
+Copyright 2020 Ross Wightman
+License: Apache License, Version 2.0
+Source: https://github.com/rwightman/pytorch-image-models/blob/master/timm/data/random_erasing.py
+Attribution reference: https://github.com/huggingface/pytorch-image-models/blob/v0.4.12/timm/data/random_erasing.py
+
+The upstream implementation credits the Random-Erasing implementation:
+https://github.com/zhunzhong07/Random-Erasing
+Copyright Zhun Zhong & Liang Zheng
+That implementation is licensed under Apache License 2.0.
+
+The local files are adapted implementations, not verbatim upstream copies.
+Their existing Meta Platforms, Inc. and affiliates copyright notices are
+retained. The timm-derived portions remain subject to Apache License 2.0;
+the project-level LICENSE does not replace those third-party terms.
