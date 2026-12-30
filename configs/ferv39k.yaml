@@ -1,0 +1,59 @@
+tag: ferv39k
+seed: 0
+data:
+  dataset: ferv39k
+  image_zip: data/FERV39k/2_ClipsforFaceCrop.zip
+  setups: data/FERV39k/4_setups
+  labels: {Angry: 0, Disgust: 1, Fear: 2, Happy: 3, Neutral: 4, Sad: 5, Surprise: 6}
+  num_classes: 7
+  frames_per_clip: 16
+  num_segments: 4
+  frame_step: 1
+  num_views_per_segment: 1
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+  flip_probability: 0.5
+  num_workers: 4
+  persistent_workers: true
+  pin_memory: true
+optimization:
+  batch_size: 8
+  num_epochs: 12
+  resolution: 224
+  lr: 0.001
+  projection_lr: 0.001
+  start_lr: 0.001
+  final_lr: 0.0
+  warmup: 0
+  weight_decay: 0.01
+  final_weight_decay: 0.000001
+  max_grad_norm: 1.0
+  precision: bf16
+validation:
+  probe_epochs: 5
+  probe_num_videos: 80
+  probe_seed: 0
+head:
+  input_dim: 1280
+  embed_dim: 512
+  num_heads: 16
+  tokens_per_segment: 1568
+  depth: 3
+  mlp_ratio: 4.0
+  dropout: 0.1
+  gamma_init: 0.1
+  classifier_depth: 3
+  segment_pooler_depth: 1
+  complete_block: true
+pretrain:
+  folder: model_weights
+  checkpoint: vith16-384.pth.tar
+  write_tag: ferv39k
+  model_name: vit_huge
+  checkpoint_key: target_encoder
+  patch_size: 16
+  tubelet_size: 2
+  uniform_power: true
+  use_silu: false
+  tight_silu: false
+  use_sdpa: true

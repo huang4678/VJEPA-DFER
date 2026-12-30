@@ -26,7 +26,6 @@ validation:
   probe_num_videos: 60
   probe_seed: 0
 head:
-  use_tsa: true
   input_dim: 1280
   embed_dim: 512
   num_heads: 16
