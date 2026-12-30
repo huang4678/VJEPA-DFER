@@ -1,6 +1,6 @@
 # Parameter-Efficient Downstream Adaptation of Frozen Video Representations for Dynamic Facial Expression Recognition
 
-Training code accompanying the paper on CREMA-D and RAVDESS. A frozen V-JEPA
+Training and validation code for CREMA-D, RAVDESS, and FERV39k. A frozen V-JEPA
 ViT-H encoder is adapted through a shared low-dimensional projection, temporal
 segment attention (TSA), and a query-based expression readout.
 
@@ -9,15 +9,14 @@ segment attention (TSA), and a query-based expression readout.
 ```text
 Frozen V-JEPA ViT-H
   -> ordered segment features [B, 1568, 1280]
-  -> shared Linear(1280, D) -> GELU -> LayerNorm(D)
+  -> shared Linear(1280, 512) -> GELU -> LayerNorm(512)
   -> temporal segment context and gated residual enhancement
   -> query pooling and expression classification
 ```
 
-The default model uses eight temporal segments and a downstream dimension of
-512. Each segment contains 16 frames sampled with a frame step of 4. Inputs are
-224 x 224 pixels. The encoder remains frozen; only the downstream adapter is
-optimized. Video predictions average class probabilities over segments and
+Each segment contains 16 frames at 224 x 224 pixels. The encoder remains frozen;
+only the downstream adapter is optimized. Training minimizes the mean of the
+per-segment cross-entropy losses. Video predictions average class probabilities over segments and
 spatial views. Results are reported as weighted average recall (WAR) and
 unweighted average recall (UAR).
 
@@ -33,12 +32,15 @@ python -m pip install -r requirements.txt
 
 - [CREMA-D dataset](https://github.com/CheyneyComputerScience/CREMA-D).
 - [RAVDESS dataset](https://zenodo.org/records/1188976).
+- [FERV39k dataset and access instructions](https://github.com/wangyanckxx/FERV39k).
 - [V-JEPA ViT-H pretrained weights](https://dl.fbaipublicfiles.com/jepa/vith16-384/vith16-384.pth.tar),
   listed in the [official V-JEPA model zoo](https://github.com/facebookresearch/jepa#model-zoo).
 
 Place the pretrained checkpoint at `model_weights/vith16-384.pth.tar`. The
 configurations retain this checkpoint and use 224 x 224 inputs. Datasets, split
 manifests, and pretrained weights are not distributed with this code.
+
+### CREMA-D and RAVDESS
 
 Prepare the five-fold split files under:
 
@@ -63,9 +65,30 @@ root. Absolute paths are also accepted. Video paths must not contain spaces.
 | CREMA-D | 0=ANG, 1=DIS, 2=FEA, 3=HAP, 4=NEU, 5=SAD |
 | RAVDESS | 0=NEU, 1=CALM, 2=HAP, 3=SAD, 4=ANG, 5=FEA, 6=DIS, 7=SUR |
 
+### FERV39k
+
+Keep the face crops in their original ZIP archive. Use either the extracted
+split directory below or `data/FERV39k/4_setups.zip`.
+
+```text
+data/FERV39k/2_ClipsforFaceCrop.zip
+data/FERV39k/4_setups/All_scenes/train_All.csv
+data/FERV39k/4_setups/All_scenes/test_All.csv
+```
+
+Each split row contains a relative clip directory and an emotion name, for
+example `Crime/Angry/0063 Angry`. The class order is Angry, Disgust, Fear,
+Happy, Neutral, Sad, Surprise. The loader reads frames in numeric order.
+
 ## Training
 
-Run from the repository root. CREMA-D, fold 0:
+Run the commands from the repository root. Add `--resume` to continue from the
+last completed epoch. Each run writes its configuration, log, and metrics
+to a separate directory under `outputs/`.
+
+### CREMA-D and RAVDESS
+
+CREMA-D, fold 0:
 
 ```bash
 PYTHONPATH=. CUDA_VISIBLE_DEVICES=0 python -u train.py \
@@ -79,14 +102,37 @@ PYTHONPATH=. CUDA_VISIBLE_DEVICES=0 python -u train.py \
   --fname configs/ravdess/fold_0.yaml --devices cuda:0
 ```
 
-Use `fold_1.yaml` through `fold_4.yaml` for the remaining folds. Default training
-uses 20 epochs, batch size 4, AdamW, learning rate 0.001, and weight decay 0.01.
+Use `fold_1.yaml` through `fold_4.yaml` for the remaining folds. Both datasets
+use eight segments with a frame step of four, 20 epochs, batch size 4, AdamW,
+learning rate 0.001, and weight decay 0.01.
 The `use_bfloat16` option retains FP16 automatic mixed precision. Training uses
 one spatial view; validation uses three views with the same temporal sampler.
 The first ten epochs monitor 60 randomly selected validation videos per epoch;
 the remaining epochs evaluate the complete validation fold and select the best
-model by WAR. Checkpoints retain the best and latest model only. Add `--resume`
-to resume from the latest checkpoint.
+model by WAR. Checkpoints retain the best and latest model only.
+
+### FERV39k
+
+```bash
+PYTHONPATH=. CUDA_VISIBLE_DEVICES=0 python -u train.py \
+  --fname configs/ferv39k.yaml --devices cuda:0
+```
+
+Training uses all 31,088 official training videos for 12 epochs on one GPU
+with BF16, batch size 8, and AdamW. Training and validation use one spatial
+view and four evenly spaced 16-frame clips with a frame step of one. Short
+clips repeat the final frame. A single random horizontal flip is applied
+consistently across each training video with probability 0.5.
+
+Epochs 1-5 monitor the same 80 videos from the official test split. Epochs
+6-12 evaluate all 7,847 test videos once per epoch. The test split is used
+for checkpoint selection: highest WAR, then highest UAR on ties.
+
+The two checkpoints are stored in `model_weights/downstream_adaptation/ferv39k/`:
+
+- `ferv39k_best.tar`: the selected model.
+- `ferv39k_last.tar`: the most recently completed epoch and optimizer state
+  for resuming training. After training, this is the epoch 12 model.
 
 ## License
 

@@ -79,9 +79,11 @@ def process_main(rank, params, devices, resume):
                 dist.init_process_group("nccl", rank=rank, world_size=requested_world_size)
             logger = logging.getLogger()
             logger.info("Running... (rank: %d/%d)", rank, requested_world_size)
-            from training.engine import train
+            if params["data"].get("dataset") == "ferv39k":
+                from training.ferv39k import train
+            else:
+                from training.engine import train
 
-            logger.info("Running downstream adaptation")
             train(params, resume_preempt=resume)
         except BaseException:
             logging.getLogger().exception("Training process failed (rank %d)", rank)
@@ -97,7 +99,9 @@ def _resolve_paths(params, project_root):
         path = Path(value).expanduser()
         return str((project_root / path).resolve())
 
-    for key in ("dataset_train", "dataset_val"):
+    keys = (("image_zip", "setups") if params["data"].get("dataset") == "ferv39k"
+            else ("dataset_train", "dataset_val"))
+    for key in keys:
         paths = params["data"][key]
         params["data"][key] = [resolve(path) for path in paths] if isinstance(paths, list) else resolve(paths)
     params["pretrain"]["folder"] = resolve(params["pretrain"]["folder"])
@@ -113,6 +117,9 @@ def main():
         parser.error("--devices must not contain duplicate devices")
     with open(args.fname, "r", encoding="utf-8") as handle:
         params = yaml.safe_load(handle)
+    ferv39k = params["data"].get("dataset") == "ferv39k"
+    if ferv39k and len(args.devices) != 1:
+        parser.error("The FERV39k protocol uses one device")
 
     visible = os.environ.get("CUDA_VISIBLE_DEVICES")
     visible = visible.split(",") if visible else None
@@ -150,6 +157,12 @@ def main():
         logger.info("loaded params...")
         pprint.pprint(params)
         logger.info("This run's complete log: %s", run_dir / "train.log")
+    if ferv39k:
+        process_main(0, params, args.devices, args.resume)
+        return
+
+    with _capture_output(run_dir / "train.log"):
+        logger = logging.getLogger()
         context = mp.get_context("spawn")
         processes = []
         try:
