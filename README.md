@@ -30,46 +30,6 @@ python -m pip install -r requirements.txt
 - [V-JEPA ViT-H pretrained weights](https://dl.fbaipublicfiles.com/jepa/vith16-384/vith16-384.pth.tar),
   listed in the [official V-JEPA model zoo](https://github.com/facebookresearch/jepa#model-zoo).
 
-### CREMA-D and RAVDESS
-
-Prepare the five-fold split files under:
-
-```text
-data/splits/crema_d/split_0.csv ... split_4.csv
-data/splits/ravdess/fold_0/train.csv ... fold_4/train.csv
-data/splits/ravdess/fold_0/val.csv   ... fold_4/val.csv
-```
-
-Split files are headerless and space-separated, with one video path and integer
-label per row:
-
-```text
-data/videos/crema_d/example.mp4 0
-```
-
-Configuration paths and relative video paths are resolved from the repository
-root. Absolute paths are also accepted. Video paths must not contain spaces.
-
-| Dataset | Label Order |
-| --- | --- |
-| CREMA-D | 0=ANG, 1=DIS, 2=FEA, 3=HAP, 4=NEU, 5=SAD |
-| RAVDESS | 0=NEU, 1=CALM, 2=HAP, 3=SAD, 4=ANG, 5=FEA, 6=DIS, 7=SUR |
-
-### FERV39k
-
-Keep the face crops in their original ZIP archive. Use either the extracted
-split directory below or `data/FERV39k/4_setups.zip`.
-
-```text
-data/FERV39k/2_ClipsforFaceCrop.zip
-data/FERV39k/4_setups/All_scenes/train_All.csv
-data/FERV39k/4_setups/All_scenes/test_All.csv
-```
-
-Each split row contains a relative clip directory and an emotion name, for
-example `Crime/Angry/0063 Angry`. The class order is Angry, Disgust, Fear,
-Happy, Neutral, Sad, Surprise. The loader reads frames in numeric order.
-
 ## Training
 
 Run the commands from the repository root. Add `--resume` to continue from the
