@@ -11,7 +11,6 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, DistributedSampler
 import torchvision.transforms as transforms
 
-from src.datasets.segment_video import SegmentVideoDataset
 import src.datasets.utils.video.transforms as video_transforms
 import src.datasets.utils.video.volume_transforms as volume_transforms
 from src.datasets.utils.video.randerase import RandomErasing
@@ -103,6 +102,8 @@ def make_dataloader(root_path, batch_size, world_size, rank, resolution=224,
                     frames_per_clip=16, frame_step=4, num_segments=8,
                     eval_duration=None, num_views_per_segment=1, training=False,
                     num_workers=12):
+    from src.datasets.segment_video import SegmentVideoDataset
+
     if training:
         transform = VideoTransform(crop_size=resolution)
     else:

@@ -57,7 +57,6 @@ def _unwrap(model):
 
 def _classifier_options(args):
     options = dict(args["head"])
-    options.setdefault("use_tsa", True)
     options["num_segments"] = args["data"]["num_segments"]
     return options
 
@@ -220,7 +219,6 @@ def _parameter_summary(encoder, model):
         "vjepa_trainable_params": encoder_trainable,
         "projection_params": count(projection),
         "tsa_params": count(tsa),
-        "tsa_enabled": model.use_tsa,
         "classifier_params": count(classifier),
         "downstream_total_params": downstream_total,
         "downstream_trainable_params": downstream_trainable,
@@ -431,7 +429,6 @@ def _profile_once(encoder, model, device, use_amp, run_dir):
         "tokens_per_segment": model.tokens_per_segment,
         "input_feature_dim": model.input_dim,
         "downstream_dim": model.embed_dim,
-        "tsa_enabled": model.use_tsa,
         "downstream_input_shape": [model.num_segments, model.tokens_per_segment, model.input_dim],
         "convention": "MAC-derived FLOPs = 2 * MACs; a multiply and an add count as 2 FLOPs",
         "non_mac_convention": (
@@ -699,8 +696,8 @@ def _validate_epoch(encoder, classifier, loader, device, use_amp, num_classes, c
     paths = loader.dataset.source.samples
     embedding_context = {
         **context,
-        "model_version": f"downstream_adapter_{model.embed_dim}_context_{model.use_tsa}",
-        "embedding_source": "context_enhanced_query_pooler" if model.use_tsa else "query_pooler",
+        "model_version": f"downstream_adapter_{model.embed_dim}",
+        "embedding_source": "context_enhanced_query_pooler",
     }
     with _preserve_rng(), torch.no_grad():
         for itr, data in enumerate(loader):
@@ -808,6 +805,24 @@ def _save_checkpoint(path, classifier, optimizer, scaler, scheduler, wd_schedule
     logger.info("Checkpoint saved: %s | epoch: %d | stage: %s", path, epoch, stage)
 
 
+def _build_models(config, device):
+    data, options, pretrain = config["data"], config["optimization"], config["pretrain"]
+    encoder = build_encoder(
+        device=device, pretrained=str(Path(pretrain["folder"]) / pretrain["checkpoint"]),
+        model_name=pretrain["model_name"], patch_size=pretrain["patch_size"],
+        crop_size=options["resolution"], frames_per_clip=pretrain.get("frames_per_clip", data["frames_per_clip"]),
+        tubelet_size=pretrain["tubelet_size"], use_sdpa=pretrain.get("use_sdpa", True),
+        use_SiLU=pretrain.get("use_silu", False), tight_SiLU=pretrain.get("tight_silu", True),
+        uniform_power=pretrain.get("uniform_power", False),
+        checkpoint_key=pretrain.get("checkpoint_key", "target_encoder"),
+    )
+    encoder = SegmentEncoder(encoder).to(device)
+    encoder.eval()
+    encoder.requires_grad_(False)
+    model = DownstreamAdapter(**_classifier_options(config), num_classes=data["num_classes"]).to(device)
+    return encoder, model
+
+
 def train(args_eval, resume_preempt=False):
     rank, world_size = _rank_world()
     logging.getLogger().setLevel(logging.INFO if rank == 0 else logging.ERROR)
@@ -838,19 +853,7 @@ def train(args_eval, resume_preempt=False):
     logger.info("AMP: %s (use_bfloat16 retains the original FP16 behavior)", "fp16" if use_amp else "disabled")
     logger.info("Checkpoints: best=%s | latest=%s", best_path, latest_path)
 
-    encoder = build_encoder(
-        device=device, pretrained=str(Path(pretrain["folder"]) / pretrain["checkpoint"]),
-        model_name=pretrain["model_name"], patch_size=pretrain["patch_size"],
-        crop_size=options["resolution"], frames_per_clip=pretrain["frames_per_clip"],
-        tubelet_size=pretrain["tubelet_size"], use_sdpa=pretrain.get("use_sdpa", True),
-        use_SiLU=pretrain.get("use_silu", False), tight_SiLU=pretrain.get("tight_silu", True),
-        uniform_power=pretrain.get("uniform_power", False),
-        checkpoint_key=pretrain.get("checkpoint_key", "target_encoder"),
-    )
-    encoder = SegmentEncoder(encoder).to(device)
-    encoder.eval()
-    encoder.requires_grad_(False)
-    model = DownstreamAdapter(**head, num_classes=data["num_classes"]).to(device)
+    encoder, model = _build_models(args_eval, device)
     parameters = _parameter_summary(encoder, model)
     logger.info("Parameter counts:\n%s", pprint.pformat(parameters))
 
